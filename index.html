@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="ur">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Auto Clicker</title>
+
+<!-- Make it installable / app-like on home screen -->
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Auto Clicker">
+<meta name="theme-color" content="#0f1117">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f1117'/%3E%3Ccircle cx='50' cy='50' r='30' fill='%236366f1'/%3E%3Ctext x='50' y='60' font-size='34' text-anchor='middle' fill='white' font-family='Arial'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%230f1117'/%3E%3Ccircle cx='50' cy='50' r='30' fill='%236366f1'/%3E%3Ctext x='50' y='60' font-size='34' text-anchor='middle' fill='white' font-family='Arial'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E">
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Auto%20Clicker%22%2C%22short_name%22%3A%22AutoClick%22%2C%22display%22%3A%22standalone%22%2C%22start_url%22%3A%22.%22%2C%22background_color%22%3A%22%230f1117%22%2C%22theme_color%22%3A%22%230f1117%22%7D">
+
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f1117;
+    color: #eee;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-touch-callout: none;
+  }
+
+  /* Top bar */
+  #topbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px 12px;
+    background: #171a23;
+    border-bottom: 1px solid #262b38;
+    z-index: 20;
+  }
+  #topbar h1 {
+    font-size: 15px;
+    margin: 0;
+    flex: 1;
+    color: #8b9dff;
+    font-weight: 600;
+  }
+  button {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #startBtn { background: #22c55e; color: #06210f; }
+  #startBtn.running { background: #ef4444; color: #2a0808; }
+  #resetBtn { background: #2b2f3d; color: #ddd; }
+  #loopBtn { background: #2b2f3d; color: #ddd; }
+  #loopBtn.active { background: #6366f1; color: #fff; }
+  #lpWrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #2b2f3d;
+    border-radius: 10px;
+    padding: 6px 10px;
+  }
+  #lpWrap label { font-size: 11px; color: #aab; white-space: nowrap; }
+  #lpWrap input {
+    width: 48px;
+    padding: 5px 6px;
+    border-radius: 6px;
+    border: 1px solid #333a4d;
+    background: #10131c;
+    color: #fff;
+    font-size: 12px;
+  }
+
+  /* Click area */
+  #playArea {
+    flex: 1;
+    position: relative;
+    background:
+      radial-gradient(circle at 20% 20%, #1a1e2a 0%, #0f1117 60%);
+    overflow: hidden;
+    touch-action: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+  }
+  #hint {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    color: #4b5163;
+    font-size: 13px;
+    text-align: center;
+    width: 80%;
+    pointer-events: none;
+    line-height: 1.6;
+  }
+
+  .point {
+    position: absolute;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    background: #6366f1;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 15px;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 3px rgba(99,102,241,0.25);
+    cursor: grab;
+    z-index: 5;
+  }
+  .point.active {
+    background: #f59e0b;
+    box-shadow: 0 0 0 6px rgba(245,158,11,0.35);
+  }
+  .point .del {
+    position: absolute;
+    top: -8px; right: -8px;
+    width: 20px; height: 20px;
+    background: #ef4444;
+    border-radius: 50%;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+  }
+  .point .sec-badge {
+    position: absolute;
+    bottom: -20px;
+    font-size: 10px;
+    color: #aab;
+    background: #1c2030;
+    padding: 1px 6px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+
+  .ripple {
+    position: absolute;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 3px solid #22c55e;
+    transform: translate(-50%, -50%) scale(1);
+    animation: ripple 0.6s ease-out forwards;
+    pointer-events: none;
+    z-index: 4;
+  }
+  @keyframes ripple {
+    to { transform: translate(-50%, -50%) scale(2.2); opacity: 0; }
+  }
+
+  /* Bottom panel: list of points with seconds input */
+  #panel {
+    max-height: 40vh;
+    overflow-y: auto;
+    background: #171a23;
+    border-top: 1px solid #262b38;
+  }
+  #panel .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    border-bottom: 1px solid #1f2330;
+  }
+  #panel .row .idx {
+    width: 26px; height: 26px;
+    background: #6366f1;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+    flex-shrink: 0;
+  }
+  #panel .row .coords {
+    flex: 1;
+    font-size: 12px;
+    color: #8b93a7;
+  }
+  #panel .row label {
+    font-size: 12px;
+    color: #aab;
+  }
+  #panel .row input[type=number] {
+    width: 56px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    border: 1px solid #333a4d;
+    background: #10131c;
+    color: #fff;
+    font-size: 13px;
+  }
+  #panel .row .rowDel {
+    background: #3a1d24;
+    color: #ef4444;
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+  #status {
+    padding: 8px 14px;
+    font-size: 12px;
+    color: #6ee7b7;
+    background: #10131c;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div id="topbar">
+  <h1>⚡ Auto Clicker</h1>
+  <div id="lpWrap">
+    <label>Long Press</label>
+    <input type="number" id="lpInput" min="0.1" step="0.1" value="0.5">
+    <label>s</label>
+  </div>
+  <button id="loopBtn">🔁 Loop</button>
+  <button id="resetBtn">Reset</button>
+  <button id="startBtn">▶ Start</button>
+</div>
+
+<div id="playArea">
+  <div id="hint">
+    👆 Screen par kahin bhi <b>Long Press</b> karein<br>
+    ek point add karne ke liye.<br><br>
+    Har point ke liye neeche second set karein —<br>
+    utni dair baad agla point click hoga.
+  </div>
+</div>
+
+<div id="status">Ready • 0 points</div>
+<div id="panel"></div>
+
+<script>
+const playArea = document.getElementById('playArea');
+const panel = document.getElementById('panel');
+const statusEl = document.getElementById('status');
+const startBtn = document.getElementById('startBtn');
+const resetBtn = document.getElementById('resetBtn');
+const loopBtn = document.getElementById('loopBtn');
+const hint = document.getElementById('hint');
+
+let points = []; // {id, x, y, seconds, el}
+let idCounter = 1;
+let running = false;
+let loop = false;
+let runTimer = null;
+let runIndex = 0;
+
+// ---- Long press to add point ----
+let pressTimer = null;
+let pressStartPos = null;
+let LONG_PRESS_MS = 500;
+
+const lpInput = document.getElementById('lpInput');
+lpInput.addEventListener('input', () => {
+  const v = parseFloat(lpInput.value);
+  LONG_PRESS_MS = isNaN(v) || v <= 0 ? 500 : v * 1000;
+});
+
+playArea.addEventListener('contextmenu', (e) => e.preventDefault());
+playArea.addEventListener('selectstart', (e) => e.preventDefault());
+
+playArea.addEventListener('pointerdown', (e) => {
+  if (e.target !== playArea && e.target !== hint) return;
+  pressStartPos = { x: e.clientX, y: e.clientY };
+  pressTimer = setTimeout(() => {
+    addPoint(pressStartPos.x, pressStartPos.y);
+    if (navigator.vibrate) navigator.vibrate(30);
+    pressStartPos = null;
+  }, LONG_PRESS_MS);
+});
+['pointerup','pointerleave','pointercancel','pointermove'].forEach(evt => {
+  playArea.addEventListener(evt, (e) => {
+    if (evt === 'pointermove' && pressStartPos) {
+      const dx = Math.abs(e.clientX - pressStartPos.x);
+      const dy = Math.abs(e.clientY - pressStartPos.y);
+      if (dx < 12 && dy < 12) return;
+    }
+    clearTimeout(pressTimer);
+  });
+});
+
+function addPoint(x, y) {
+  const rect = playArea.getBoundingClientRect();
+  const relX = x - rect.left;
+  const relY = y - rect.top;
+
+  const id = idCounter++;
+  const el = document.createElement('div');
+  el.className = 'point';
+  el.style.left = relX + 'px';
+  el.style.top = relY + 'px';
+  el.innerHTML = `<span class="num">${points.length + 1}</span>
+                  <div class="del">✕</div>
+                  <div class="sec-badge">2s</div>`;
+  playArea.appendChild(el);
+
+  const point = { id, x: relX, y: relY, seconds: 2, el };
+  points.push(point);
+
+  el.querySelector('.del').addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    removePoint(id);
+  });
+
+  // simple drag to reposition
+  let dragging = false;
+  el.addEventListener('pointerdown', (ev) => {
+    if (ev.target.classList.contains('del')) return;
+    dragging = true;
+    el.setPointerCapture(ev.pointerId);
+  });
+  el.addEventListener('pointermove', (ev) => {
+    if (!dragging) return;
+    const r = playArea.getBoundingClientRect();
+    const nx = ev.clientX - r.left;
+    const ny = ev.clientY - r.top;
+    point.x = nx; point.y = ny;
+    el.style.left = nx + 'px';
+    el.style.top = ny + 'px';
+  });
+  el.addEventListener('pointerup', () => { dragging = false; });
+
+  hint.style.display = 'none';
+  renderPanel();
+}
+
+function removePoint(id) {
+  const idx = points.findIndex(p => p.id === id);
+  if (idx === -1) return;
+  points[idx].el.remove();
+  points.splice(idx, 1);
+  points.forEach((p, i) => {
+    p.el.querySelector('.num').textContent = i + 1;
+  });
+  if (points.length === 0) hint.style.display = 'block';
+  renderPanel();
+  if (running) stopRun();
+}
+
+function renderPanel() {
+  panel.innerHTML = '';
+  points.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `
+      <div class="idx">${i + 1}</div>
+      <div class="coords">Point ${i + 1} — x:${Math.round(p.x)}, y:${Math.round(p.y)}</div>
+      <label>Sec</label>
+      <input type="number" min="0" step="0.1" value="${p.seconds}">
+      <div class="rowDel">Delete</div>
+    `;
+    const input = row.querySelector('input');
+    input.addEventListener('input', () => {
+      const v = parseFloat(input.value);
+      p.seconds = isNaN(v) ? 0 : v;
+      p.el.querySelector('.sec-badge').textContent = p.seconds + 's';
+    });
+    row.querySelector('.rowDel').addEventListener('click', () => removePoint(p.id));
+    panel.appendChild(row);
+  });
+  statusEl.textContent = running
+    ? `Running... point ${runIndex + 1}/${points.length}`
+    : `Ready • ${points.length} points`;
+}
+
+// ---- Run sequence ----
+function startRun() {
+  if (points.length === 0) {
+    statusEl.textContent = 'Pehle kam se kam 1 point add karein!';
+    return;
+  }
+  running = true;
+  runIndex = 0;
+  startBtn.textContent = '⏹ Stop';
+  startBtn.classList.add('running');
+  fireStep();
+}
+
+function stopRun() {
+  running = false;
+  clearTimeout(runTimer);
+  startBtn.textContent = '▶ Start';
+  startBtn.classList.remove('running');
+  points.forEach(p => p.el.classList.remove('active'));
+  statusEl.textContent = `Stopped • ${points.length} points`;
+}
+
+function fireStep() {
+  if (!running || points.length === 0) return;
+  points.forEach(p => p.el.classList.remove('active'));
+  const p = points[runIndex];
+  p.el.classList.add('active');
+  clickAt(p.x, p.y);
+  statusEl.textContent = `Running... point ${runIndex + 1}/${points.length} (${p.seconds}s wait)`;
+
+  runTimer = setTimeout(() => {
+    runIndex++;
+    if (runIndex >= points.length) {
+      if (loop) {
+        runIndex = 0;
+        fireStep();
+      } else {
+        stopRun();
+      }
+    } else {
+      fireStep();
+    }
+  }, Math.max(0, p.seconds * 1000));
+}
+
+function clickAt(x, y) {
+  const ripple = document.createElement('div');
+  ripple.className = 'ripple';
+  ripple.style.left = x + 'px';
+  ripple.style.top = y + 'px';
+  playArea.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 650);
+  if (navigator.vibrate) navigator.vibrate(15);
+}
+
+startBtn.addEventListener('click', () => {
+  running ? stopRun() : startRun();
+});
+
+resetBtn.addEventListener('click', () => {
+  stopRun();
+  points.forEach(p => p.el.remove());
+  points = [];
+  hint.style.display = 'block';
+  renderPanel();
+});
+
+loopBtn.addEventListener('click', () => {
+  loop = !loop;
+  loopBtn.classList.toggle('active', loop);
+});
+</script>
+</body>
+</html>
